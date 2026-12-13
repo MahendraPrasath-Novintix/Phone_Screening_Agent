@@ -26,9 +26,14 @@ api_url = st.sidebar.text_input("Backend API URL", value=default_api).strip().rs
 st.sidebar.caption("Start the FastAPI service in another terminal. Calls need configured Gemini and Exotel credentials.")
 
 
-def api_request(method: str, path: str, **kwargs):
+def api_request(method: str, path: str, *, timeout: float = 120, **kwargs):
     try:
-        response = httpx.request(method, f"{api_url}{path}", timeout=120, **kwargs)
+        response = httpx.request(
+            method,
+            f"{api_url}{path}",
+            timeout=httpx.Timeout(timeout, connect=20),
+            **kwargs,
+        )
     except httpx.HTTPError as exc:
         raise RuntimeError(f"Could not reach the API at {api_url}: {exc}") from exc
     try:
@@ -178,7 +183,9 @@ if screening:
                 with st.spinner("Evaluating the transcript..."):
                     try:
                         st.session_state.report = api_request(
-                            "POST", f"/api/screenings/{screening['screening_id']}/evaluate"
+                            "POST",
+                            f"/api/screenings/{screening['screening_id']}/evaluate",
+                            timeout=300,
                         )
                         st.rerun()
                     except RuntimeError as exc:

@@ -35,3 +35,16 @@ services:
         value: https://api.exotel.com
       - key: EXOTEL_SAMPLE_RATE
         value: "8000"
+
+  - type: web
+    name: hirex-screening-frontend
+    runtime: python
+    buildCommand: pip install .
+    startCommand: python -m streamlit run frontend.py --server.address 0.0.0.0 --server.port $PORT --server.headless true
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: HIREX_API_URL
+        fromService:
+          type: web
+          name: hirex-screening-api
+          envVarKey: RENDER_EXTERNAL_URL

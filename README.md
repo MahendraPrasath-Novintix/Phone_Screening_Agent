@@ -42,13 +42,20 @@ Start the Streamlit dashboard in a second terminal from the project folder:
 streamlit run frontend.py
 ```
 
-Open the local URL printed by Streamlit (usually `http://localhost:8501`). It talks to the API at `http://127.0.0.1:8000` by default. Set `HIREX_API_URL` or change the Backend API URL in the dashboard sidebar if the API is elsewhere. Upload a PDF, check the candidate and phone number, then click **Place outbound call**. Use **Refresh call status** after the call; when a transcript is available, generate and download the recruiter report from the page.
+Open the local URL printed by Streamlit (usually `http://localhost:8501`). It talks to the API at `http://127.0.0.1:8000` by default. To use a deployed API from your local frontend, set the backend URL in the same PowerShell terminal before starting Streamlit:
+
+```powershell
+$env:HIREX_API_URL = "https://<your-api-service>.onrender.com"
+streamlit run frontend.py
+```
+
+Upload a PDF, check the candidate and phone number, then click **Place outbound call**. Use **Refresh call status** after the call; when a transcript is available, generate and download the recruiter report from the page.
 
 ### Deploy the API to Render
 
-The included `render.yaml` is a Render Blueprint for the FastAPI backend. Push the project to a GitHub repository, then choose **New → Blueprint** in Render and connect that repository. Render reads the build and start commands from the Blueprint, generates `SECRET_KEY`, and prompts for `GEMINI_API_KEY` and the Exotel credentials. The Blueprint maps `PUBLIC_BASE_URL` to Render's own public service URL and defaults Exotel to Singapore's `https://api.exotel.com`; change that value if the account is in another region. Keep `.env` out of Git and enter credentials only in Render's environment-variable prompt/dashboard.
+The included `render.yaml` is a Render Blueprint for both the FastAPI backend and Streamlit frontend. Push the project to a GitHub repository, then choose **New → Blueprint** in Render and connect that repository. Render reads both services' build and start commands, generates `SECRET_KEY`, and prompts for `GEMINI_API_KEY` and the Exotel credentials. The Blueprint maps `PUBLIC_BASE_URL` to the backend's Render URL and sets the frontend's `HIREX_API_URL` from that same backend URL, so no URL needs to be entered in the frontend UI or copied into its environment manually. Exotel defaults to Singapore's `https://api.exotel.com`; change that value if the account is in another region. Keep `.env` out of Git and enter credentials only in Render's environment-variable prompt/dashboard.
 
-After deployment, check `https://<service>.onrender.com/health`. If Streamlit runs locally, enter that backend URL in the dashboard's **Backend API URL** field or set `HIREX_API_URL`. The default SQLite database is on the service's temporary filesystem; use synthetic data for a demo and configure persistent storage before relying on stored screenings.
+After deployment, open the `hirex-screening-frontend` service URL. Check the API at `https://<api-service>.onrender.com/health`. The default SQLite database is on the backend service's temporary filesystem; configure persistent storage before relying on stored screenings.
 
 The SQLite database is created at `DATABASE_PATH` (default `./data/hirex.sqlite3`). Interactive API docs are at `/docs`; `/health` is a liveness check.
 

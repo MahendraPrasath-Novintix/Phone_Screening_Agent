@@ -21,9 +21,7 @@ st.markdown(
 st.title("HireX Voice Screening")
 st.caption("Upload a resume, review the detected contact details, then choose when to place the call.")
 
-default_api = os.getenv("HIREX_API_URL", "http://127.0.0.1:8000")
-api_url = st.sidebar.text_input("Backend API URL", value=default_api).strip().rstrip("/")
-st.sidebar.caption("Start the FastAPI service in another terminal. Calls need configured Gemini and Exotel credentials.")
+api_url = os.getenv("HIREX_API_URL", "http://127.0.0.1:8000").strip().rstrip("/")
 
 
 def api_request(method: str, path: str, *, timeout: float = 120, **kwargs):

@@ -7,6 +7,9 @@ from app.schemas.evaluation import ScreeningReport
 
 FIELD_NAMES = {
     "current_company": "current company",
+    "role_responsibilities": "role and responsibilities",
+    "relevant_experience": "relevant experience",
+    "project_highlight": "project, contribution, and outcome",
     "native_location": "native location",
     "preferred_location": "preferred location",
     "notice_period_days": "notice period in days",
@@ -37,7 +40,9 @@ async def evaluate(screening: dict, transcript: str) -> ScreeningReport:
     structured = llm.with_structured_output(ScreeningReport)
     prompt = f"""Extract and evaluate this Novintix candidate screening transcript.
 Return only information directly supported by the transcript. Never infer facts from a
-resume or job requirements. Use null for unknown/declined/unclear fields. Numeric CTC values
+resume or job requirements. Summarize role_responsibilities, relevant_experience, and
+project_highlight as concise factual notes, not assessments or scores. Use null for
+unknown/declined/unclear fields. Numeric CTC values
 must be annual LPA; convert monthly amounts only when the candidate clearly says they are
 monthly salary (annualize as monthly*12/100000). Convert weeks to days and a stated month to
 30 days only as an approximate conversion, and note that in the evidence. Evidence values

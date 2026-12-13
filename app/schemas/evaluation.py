@@ -5,6 +5,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class CandidateDetails(BaseModel):
     current_company: str | None = None
+    role_responsibilities: str | None = None
+    relevant_experience: str | None = None
+    project_highlight: str | None = None
     native_location: str | None = None
     preferred_location: str | None = None
     notice_period_days: int | None = Field(default=None, ge=0)

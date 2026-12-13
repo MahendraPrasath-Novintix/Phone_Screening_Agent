@@ -1,0 +1,16 @@
+Metadata-Version: 2.4
+Name: hirex-voice-agent
+Version: 0.1.0
+Summary: Novintix AI voice screening agent MVP
+Requires-Python: >=3.11
+Requires-Dist: fastapi<1,>=0.115
+Requires-Dist: uvicorn[standard]<1,>=0.30
+Requires-Dist: pydantic-settings<3,>=2.5
+Requires-Dist: httpx<1,>=0.27
+Requires-Dist: python-multipart<1,>=0.0.12
+Requires-Dist: pdfplumber<1,>=0.11
+Requires-Dist: streamlit<2,>=1.40
+Requires-Dist: google-genai<2,>=1.20
+Requires-Dist: langchain<2,>=0.3
+Requires-Dist: langchain-google-genai<4,>=2.1
+Requires-Dist: soxr<1,>=0.5

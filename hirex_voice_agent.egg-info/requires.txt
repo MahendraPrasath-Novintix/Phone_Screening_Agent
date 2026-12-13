@@ -1,0 +1,11 @@
+fastapi<1,>=0.115
+uvicorn[standard]<1,>=0.30
+pydantic-settings<3,>=2.5
+httpx<1,>=0.27
+python-multipart<1,>=0.0.12
+pdfplumber<1,>=0.11
+streamlit<2,>=1.40
+google-genai<2,>=1.20
+langchain<2,>=0.3
+langchain-google-genai<4,>=2.1
+soxr<1,>=0.5

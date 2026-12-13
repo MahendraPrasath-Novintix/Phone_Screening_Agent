@@ -13,14 +13,24 @@ from app.services.audio_service import b64, exotel_audio, packetize, resample_pc
 logger = logging.getLogger(__name__)
 
 
-async def run_agent_stream(websocket, screening: dict, questions: list[str], expected_rate: int) -> None:
+async def run_agent_stream(
+    websocket,
+    screening: dict,
+    questions: list[str],
+    expected_rate: int,
+    start_event: dict,
+) -> None:
     settings = get_settings()
     if not settings.gemini_api_key:
         await websocket.close(code=1011, reason="Gemini API is not configured")
         return
     client = genai.Client(api_key=settings.gemini_api_key, http_options={"api_version": "v1beta"})
-    rate = expected_rate
-    stream_sid = None
+    start = start_event.get("start", {})
+    stream_sid = start.get("stream_sid") or start_event.get("stream_sid")
+    media_format = start.get("media_format", {})
+    rate = int(media_format.get("sample_rate", expected_rate))
+    if rate not in (8000, 16000, 24000):
+        raise ValueError(f"Unsupported Exotel sample rate: {rate}")
     async with client.aio.live.connect(
         model=settings.gemini_live_model,
         config={
@@ -36,14 +46,7 @@ async def run_agent_stream(websocket, screening: dict, questions: list[str], exp
                 raw = await websocket.receive_text()
                 event = json.loads(raw)
                 kind = event.get("event")
-                if kind == "start":
-                    stream_sid = event.get("start", {}).get("stream_sid") or event.get("stream_sid")
-                    media_format = event.get("start", {}).get("media_format", {})
-                    rate = int(media_format.get("sample_rate", rate))
-                    if rate not in (8000, 16000, 24000):
-                        raise ValueError(f"Unsupported Exotel sample rate: {rate}")
-                    await session.send_realtime_input(text="Begin the call with the required AI identity disclosure, verify the candidate's identity, and ask if this is a convenient time. Do not begin screening until they clearly consent.")
-                elif kind == "media":
+                if kind == "media":
                     payload = event.get("media", {}).get("payload") or event.get("media", {}).get("chunk")
                     if payload:
                         pcm = exotel_audio(payload)
@@ -81,6 +84,9 @@ async def run_agent_stream(websocket, screening: dict, questions: list[str], exp
                             await websocket.send_text(json.dumps({"event": "media", "stream_sid": stream_sid, "media": {"payload": b64(packet)}}))
                         output_buffer.clear()
 
+        await session.send_realtime_input(
+            text="Begin the call with the required AI identity disclosure, verify the candidate's identity, and ask if this is a convenient time. Do not begin screening until they clearly consent."
+        )
         tasks = [asyncio.create_task(receive_exotel()), asyncio.create_task(receive_gemini())]
         done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for task in pending:

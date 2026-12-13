@@ -57,32 +57,35 @@ async def run_agent_stream(
 
         async def receive_gemini():
             output_buffer = bytearray()
-            async for response in session.receive():
-                content = response.server_content
-                if content:
-                    incoming = getattr(content, "input_transcription", None)
-                    outgoing = getattr(content, "output_transcription", None)
-                    if incoming and incoming.text:
-                        repository.append_transcript(screening["screening_id"], "Candidate", incoming.text)
-                    if outgoing and outgoing.text:
-                        repository.append_transcript(screening["screening_id"], "Agent", outgoing.text)
-                    for part in (content.model_turn.parts if content.model_turn else []):
-                        if part.inline_data and part.inline_data.data:
-                            output_buffer.extend(resample_pcm16le(part.inline_data.data, 24000, rate))
-                    if stream_sid and len(output_buffer) >= 3200:
-                        send_size = len(output_buffer) - (len(output_buffer) % 320)
-                        ready = bytes(output_buffer[:send_size])
-                        del output_buffer[:send_size]
-                        for packet in packetize(ready):
-                            await websocket.send_text(json.dumps({"event": "media", "stream_sid": stream_sid, "media": {"payload": b64(packet)}}))
-                    if content.interrupted:
-                        output_buffer.clear()
-                        if stream_sid:
-                            await websocket.send_text(json.dumps({"event": "clear", "stream_sid": stream_sid}))
-                    if content.turn_complete and output_buffer and stream_sid:
-                        for packet in packetize(bytes(output_buffer)):
-                            await websocket.send_text(json.dumps({"event": "media", "stream_sid": stream_sid, "media": {"payload": b64(packet)}}))
-                        output_buffer.clear()
+            # The SDK's receive() iterator ends at turn_complete; keep consuming
+            # subsequent turns for the lifetime of the Live session.
+            while True:
+                async for response in session.receive():
+                    content = response.server_content
+                    if content:
+                        incoming = getattr(content, "input_transcription", None)
+                        outgoing = getattr(content, "output_transcription", None)
+                        if incoming and incoming.text:
+                            repository.append_transcript(screening["screening_id"], "Candidate", incoming.text)
+                        if outgoing and outgoing.text:
+                            repository.append_transcript(screening["screening_id"], "Agent", outgoing.text)
+                        for part in (content.model_turn.parts if content.model_turn else []):
+                            if part.inline_data and part.inline_data.data:
+                                output_buffer.extend(resample_pcm16le(part.inline_data.data, 24000, rate))
+                        if stream_sid and len(output_buffer) >= 3200:
+                            send_size = len(output_buffer) - (len(output_buffer) % 320)
+                            ready = bytes(output_buffer[:send_size])
+                            del output_buffer[:send_size]
+                            for packet in packetize(ready):
+                                await websocket.send_text(json.dumps({"event": "media", "stream_sid": stream_sid, "media": {"payload": b64(packet)}}))
+                        if content.interrupted:
+                            output_buffer.clear()
+                            if stream_sid:
+                                await websocket.send_text(json.dumps({"event": "clear", "stream_sid": stream_sid}))
+                        if content.turn_complete and output_buffer and stream_sid:
+                            for packet in packetize(bytes(output_buffer)):
+                                await websocket.send_text(json.dumps({"event": "media", "stream_sid": stream_sid, "media": {"payload": b64(packet)}}))
+                            output_buffer.clear()
 
         await session.send_realtime_input(
             text="Begin the call with the required AI identity disclosure, verify the candidate's identity, and ask if this is a convenient time. Do not begin screening until they clearly consent."
@@ -95,4 +98,7 @@ async def run_agent_stream(
         for task in done:
             error = task.exception()
             if error:
-                logger.exception("Voice stream ended with an error", exc_info=error)
+                logger.error(
+                    "Voice stream ended with an error",
+                    exc_info=(type(error), error, error.__traceback__),
+                )

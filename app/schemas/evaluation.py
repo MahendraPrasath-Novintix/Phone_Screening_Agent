@@ -21,11 +21,19 @@ class CandidateDetails(BaseModel):
 
 class CommunicationEvaluation(BaseModel):
     rating: Literal["clear", "adequate", "unclear", "not_assessed"] = "not_assessed"
+    strengths: list[str] = Field(default_factory=list)
+    evidence: str | None = None
+
+
+class TechnicalResponse(BaseModel):
+    question: str
+    answer_summary: str | None = None
     evidence: str | None = None
 
 
 class ScreeningEvaluation(BaseModel):
     communication: CommunicationEvaluation = Field(default_factory=CommunicationEvaluation)
+    technical_responses: list[TechnicalResponse] = Field(default_factory=list)
     candidate_interest: str = "Unknown"
     availability: str = "Unknown"
     location_alignment: str = "Not assessed"

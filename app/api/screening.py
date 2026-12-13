@@ -40,6 +40,7 @@ async def create_screening_from_resume(
     job_title: str | None = Form(default=None, max_length=200),
     job_location: str | None = Form(default=None, max_length=200),
     job_description: str | None = Form(default=None),
+    screening_questions: str | None = Form(default=None, max_length=5000, description="Optional recruiter or technical questions, one per line"),
     candidate_name: str | None = Form(default=None, max_length=200, description="Optional correction for resume name extraction"),
     phone_number: str | None = Form(default=None, description="Optional phone override in E.164 format"),
     candidate_id: str | None = Form(default=None, max_length=128, description="Optional HireX candidate ID; otherwise a local ID is created"),
@@ -68,6 +69,9 @@ async def create_screening_from_resume(
     name = (candidate_name or suggest_name(resume_text) or "").strip()
     if not name:
         raise HTTPException(status_code=422, detail="Could not confidently find the candidate name. Supply candidate_name")
+    questions = [line.strip() for line in (screening_questions or "").splitlines() if line.strip()]
+    if len(questions) > 10 or any(len(question) > 500 for question in questions):
+        raise HTTPException(status_code=422, detail="Enter at most 10 screening questions, each no longer than 500 characters")
     new_id = candidate_id or f"CAND-{uuid.uuid4().hex[:12].upper()}"
     screening_id = str(uuid.uuid4())
     screening = repository.create_screening({
@@ -78,7 +82,7 @@ async def create_screening_from_resume(
         "job_id": job_id,
         "job": {"title": job_title, "location": job_location, "description": job_description,
                 "required_skills": [], "ctc_min_lpa": None, "ctc_max_lpa": None},
-        "questions": [],
+        "questions": questions,
         "candidate_context": {"resume_text": resume_text, "resume_filename": file.filename},
     })
     return ResumeScreeningCreated(
@@ -146,3 +150,21 @@ def get_report(screening_id: str):
     if not report:
         raise HTTPException(status_code=404, detail="Report is not available; run evaluation first")
     return ScreeningReport.model_validate(report)
+
+
+@router.put("/{screening_id}/report", response_model=ScreeningReport)
+def update_report(screening_id: str, payload: ScreeningReport):
+    screening = repository.get_screening(screening_id)
+    if not screening:
+        raise HTTPException(status_code=404, detail="Screening not found")
+    if not repository.get_report(screening_id):
+        raise HTTPException(status_code=404, detail="Report is not available; run evaluation first")
+    payload.candidate_name = screening["candidate_name"]
+    payload.candidate_id = screening["candidate_id"]
+    payload.job_id = screening["job_id"]
+    repository.save_report(
+        screening_id,
+        payload.model_dump(mode="json"),
+        payload.screening_status,
+    )
+    return payload

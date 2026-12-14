@@ -161,11 +161,11 @@ if screening:
             if st.session_state.get("call"):
                 st.info(f"Call requested: {st.session_state.call['call_status']}")
             elif st.button("Place outbound call", type="primary", use_container_width=True):
-                with st.spinner("Requesting the call from Exotel..."):
+                with st.spinner("Requesting the call from Twilio..."):
                     try:
                         call = api_request("POST", f"/api/screenings/{screening['screening_id']}/call")
                         st.session_state.call = call
-                        st.success(f"Call requested. Exotel status: {call['call_status']}")
+                        st.success(f"Call requested. Twilio status: {call['call_status']}")
                     except RuntimeError as exc:
                         st.error(str(exc))
         with refresh_col:

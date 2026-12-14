@@ -3,12 +3,11 @@ import uuid
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.api.security import token_for
-from app.core.config import get_settings
 from app.database import repository
 from app.schemas.evaluation import ScreeningReport
 from app.schemas.screening import CallResult, ResumeScreeningCreated, ScreeningCreate, ScreeningCreated, ScreeningRecord, TranscriptEvaluationRequest
 from app.services.evaluation_service import evaluate
-from app.services.exotel_service import ExotelConfigurationError, initiate_call
+from app.services.twilio_service import TwilioConfigurationError, initiate_call
 from app.services.resume_service import ResumeExtractionError, extract_resume, suggest_name
 
 router = APIRouter(prefix="/api/screenings", tags=["screenings"])
@@ -99,20 +98,16 @@ async def call_candidate(screening_id: str):
         raise HTTPException(status_code=404, detail="Screening not found")
     if screening["call_sid"]:
         raise HTTPException(status_code=409, detail="A call has already been initiated for this screening")
-    # Ensure the stream is published only on the supported Exotel rates.
-    rate = get_settings().exotel_sample_rate
-    if rate not in (8000, 16000, 24000):
-        raise HTTPException(status_code=503, detail="EXOTEL_SAMPLE_RATE must be 8000, 16000, or 24000")
     try:
         result = await initiate_call(
             screening,
             token_for(screening_id, "stream"),
             token_for(screening_id, "status"),
         )
-    except ExotelConfigurationError as exc:
+    except TwilioConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Exotel call request failed: {exc}") from exc
+        raise HTTPException(status_code=502, detail=f"Twilio call request failed: {exc}") from exc
     repository.update_call(screening_id, call_sid=result["call_sid"], call_status=result["call_status"], status="calling")
     return CallResult(screening_id=screening_id, call_sid=result["call_sid"], call_status=result["call_status"])
 

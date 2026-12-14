@@ -23,18 +23,12 @@ services:
         value: gemini-3.1-flash-live-preview
       - key: GEMINI_EVALUATION_MODEL
         value: gemini-3.8-flash
-      - key: EXOTEL_ACCOUNT_SID
+      - key: TWILIO_ACCOUNT_SID
         sync: false
-      - key: EXOTEL_API_KEY
+      - key: TWILIO_AUTH_TOKEN
         sync: false
-      - key: EXOTEL_API_TOKEN
+      - key: TWILIO_FROM_NUMBER
         sync: false
-      - key: EXOTEL_CALLER_ID
-        sync: false
-      - key: EXOTEL_API_BASE
-        value: https://api.exotel.com
-      - key: EXOTEL_SAMPLE_RATE
-        value: "8000"
 
   - type: web
     name: hirex-screening-frontend

@@ -14,12 +14,9 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     gemini_live_model: str = "gemini-3.1-flash-live-preview"
     gemini_evaluation_model: str = "gemini-3.8-flash"
-    exotel_account_sid: str | None = None
-    exotel_api_key: str | None = None
-    exotel_api_token: str | None = None
-    exotel_caller_id: str | None = None
-    exotel_api_base: str = "https://api.in.exotel.com"
-    exotel_sample_rate: int = 8000
+    twilio_account_sid: str | None = None
+    twilio_auth_token: str | None = None
+    twilio_from_number: str | None = None
 
 
 @lru_cache

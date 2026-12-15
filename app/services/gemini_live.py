@@ -8,11 +8,11 @@ from google.genai import types
 from app.agents.screening_prompt import screening_prompt
 from app.core.config import get_settings
 from app.database import repository
-from app.services.audio_service import b64, mulaw_encode, resample_pcm16le, twilio_audio
+from app.services.audio_service import b64, mulaw_encode, plivo_audio, resample_pcm16le
 
 logger = logging.getLogger(__name__)
 
-TWILIO_RATE = 8000
+PLIVO_RATE = 8000
 
 
 async def run_agent_stream(
@@ -27,8 +27,8 @@ async def run_agent_stream(
         return
     client = genai.Client(api_key=settings.gemini_api_key, http_options={"api_version": "v1beta"})
     start = start_event.get("start", {})
-    stream_sid = start.get("streamSid") or start_event.get("streamSid")
-    rate = TWILIO_RATE  # Twilio Media Streams are always 8 kHz mu-law
+    stream_sid = start.get("streamId") or start_event.get("streamId")
+    rate = PLIVO_RATE  # the stream is requested as 8 kHz mu-law
     async with client.aio.live.connect(
         model=settings.gemini_live_model,
         config={
@@ -38,7 +38,7 @@ async def run_agent_stream(
             "output_audio_transcription": {},
         },
     ) as session:
-        async def receive_twilio():
+        async def receive_plivo():
             while True:
                 raw = await websocket.receive_text()
                 event = json.loads(raw)
@@ -46,7 +46,7 @@ async def run_agent_stream(
                 if kind == "media":
                     payload = event.get("media", {}).get("payload")
                     if payload:
-                        pcm = twilio_audio(payload)
+                        pcm = plivo_audio(payload)
                         pcm16 = resample_pcm16le(pcm, rate, 16000)
                         await session.send_realtime_input(audio=types.Blob(data=pcm16, mime_type="audio/pcm;rate=16000"))
                 elif kind == "stop":
@@ -69,17 +69,20 @@ async def run_agent_stream(
                             if part.inline_data and part.inline_data.data and stream_sid:
                                 pcm = resample_pcm16le(part.inline_data.data, 24000, rate)
                                 await websocket.send_text(json.dumps({
-                                    "event": "media",
-                                    "streamSid": stream_sid,
-                                    "media": {"payload": b64(mulaw_encode(pcm))},
+                                    "event": "playAudio",
+                                    "media": {
+                                        "contentType": "audio/x-mulaw",
+                                        "sampleRate": rate,
+                                        "payload": b64(mulaw_encode(pcm)),
+                                    },
                                 }))
                         if content.interrupted and stream_sid:
-                            await websocket.send_text(json.dumps({"event": "clear", "streamSid": stream_sid}))
+                            await websocket.send_text(json.dumps({"event": "clearAudio", "streamId": stream_sid}))
 
         await session.send_realtime_input(
             text="Begin the call with the required AI identity disclosure, verify the candidate's identity, and ask if this is a convenient time. Do not begin screening until they clearly consent."
         )
-        tasks = [asyncio.create_task(receive_twilio()), asyncio.create_task(receive_gemini())]
+        tasks = [asyncio.create_task(receive_plivo()), asyncio.create_task(receive_gemini())]
         done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for task in pending:
             task.cancel()

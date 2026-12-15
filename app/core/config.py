@@ -14,9 +14,9 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     gemini_live_model: str = "gemini-3.1-flash-live-preview"
     gemini_evaluation_model: str = "gemini-3.8-flash"
-    twilio_account_sid: str | None = None
-    twilio_auth_token: str | None = None
-    twilio_from_number: str | None = None
+    plivo_auth_id: str | None = None
+    plivo_auth_token: str | None = None
+    plivo_from_number: str | None = None
 
 
 @lru_cache

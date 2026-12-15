@@ -7,7 +7,7 @@ from app.database import repository
 from app.schemas.evaluation import ScreeningReport
 from app.schemas.screening import CallResult, ResumeScreeningCreated, ScreeningCreate, ScreeningCreated, ScreeningRecord, TranscriptEvaluationRequest
 from app.services.evaluation_service import evaluate
-from app.services.twilio_service import TwilioConfigurationError, initiate_call
+from app.services.plivo_service import PlivoConfigurationError, initiate_call
 from app.services.resume_service import ResumeExtractionError, extract_resume, suggest_name
 
 router = APIRouter(prefix="/api/screenings", tags=["screenings"])
@@ -101,13 +101,13 @@ async def call_candidate(screening_id: str):
     try:
         result = await initiate_call(
             screening,
-            token_for(screening_id, "stream"),
+            token_for(screening_id, "answer"),
             token_for(screening_id, "status"),
         )
-    except TwilioConfigurationError as exc:
+    except PlivoConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Twilio call request failed: {exc}") from exc
+        raise HTTPException(status_code=502, detail=f"Plivo call request failed: {exc}") from exc
     repository.update_call(screening_id, call_sid=result["call_sid"], call_status=result["call_status"], status="calling")
     return CallResult(screening_id=screening_id, call_sid=result["call_sid"], call_status=result["call_status"])
 

@@ -61,8 +61,8 @@ def mulaw_encode(audio: bytes) -> bytes:
     return bytes(out)
 
 
-def twilio_audio(payload: str) -> bytes:
-    """Decode a Twilio Media Streams payload (base64 mu-law 8 kHz) to PCM16."""
+def plivo_audio(payload: str) -> bytes:
+    """Decode a Plivo audio stream payload (base64 mu-law 8 kHz) to PCM16."""
     return mulaw_decode(base64.b64decode(payload, validate=True))
 
 
